@@ -1,13 +1,18 @@
+import { DeliveryStatus } from '../enums/delivery.enum';
 import { InvalidDeliveryError } from '../exceptions/delivery.error';
 
 export class Delivery {
   constructor(
     public readonly id: string,
+    public transactionId: string,
     public customerId: string,
     public address: string,
     public city: string,
     public department: string,
     public postalCode: string,
+    public status: DeliveryStatus,
+    public creratedAt?: Date,
+    public updatedAt?: Date,
   ) {
     this.validate();
   }

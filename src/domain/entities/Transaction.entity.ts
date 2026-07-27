@@ -8,11 +8,13 @@ export class Transaction {
     public customerId: string,
     public productId: string,
     public status: TransactionStatus,
+    public quantity: number,
     public subtotal: number,
     public baseFee: number,
     public deliveryFee: number,
     public total: number,
     public wompiTransactionId: string | null,
+    public currency: string,
     public createdAt: Date,
     public updatedAt: Date,
   ) {

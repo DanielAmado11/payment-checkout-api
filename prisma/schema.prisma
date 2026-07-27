@@ -1,13 +1,92 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+model Product {
+  id           String        @id @default(uuid())
+  name         String
+  description  String
+  price        Decimal       @db.Decimal(10, 2)
+  stock        Int
+  imageUrl     String
+  active       Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  transactions Transaction[]
+
+  @@index([active])
+}
+
+model Customer {
+  id           String        @id @default(uuid())
+  fullName     String
+  email        String        @unique
+  phone        String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  transactions Transaction[]
+  deliveries   Delivery[]
+}
+
+model Transaction {
+  id                 String            @id @default(uuid())
+  reference          String            @unique
+  status             TransactionStatus @default(PENDING)
+  quantity           Int
+  subtotal           Decimal           @db.Decimal(10, 2)
+  baseFee            Decimal           @db.Decimal(10, 2)
+  deliveryFee        Decimal           @db.Decimal(10, 2)
+  total              Decimal           @db.Decimal(10, 2)
+  wompiTransactionId String?
+  customerId         String
+  productId          String
+  currency           String            @default("COP")
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  delivery           Delivery?
+  customer           Customer          @relation(fields: [customerId], references: [id])
+  product            Product           @relation(fields: [productId], references: [id])
+
+  @@index([status])
+  @@index([customerId])
+  @@index([productId])
+}
+
+model Delivery {
+  id String @id @default(uuid())
+
+  transactionId String @unique
+  customerId    String
+
+  address    String
+  city       String
+  department String
+  postalCode String
+
+  status DeliveryStatus
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  customer    Customer    @relation(fields: [customerId], references: [id])
+
+  @@index([customerId])
+}
+
+enum TransactionStatus {
+  PENDING
+  APPROVED
+  FAILED
+}
+
+enum DeliveryStatus {
+  PENDING
+  ASSIGNED
+  SHIPPED
+  DELIVERED
 }

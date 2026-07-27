@@ -11,7 +11,8 @@ export class Product {
     public description: string,
     public price: number,
     public stock: number,
-    public image: string,
+    public imageUrl: string,
+    public active: boolean,
   ) {
     this.validate();
   }
@@ -92,7 +93,7 @@ export class Product {
     }
 
     if (data.image !== undefined) {
-      this.image = data.image;
+      this.imageUrl = data.image;
     }
   }
 }
