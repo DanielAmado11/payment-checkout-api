@@ -15,8 +15,11 @@ export class Transaction {
     public total: number,
     public wompiTransactionId: string | null,
     public currency: string,
+    public idempotencyKey: string,
     public createdAt: Date,
     public updatedAt: Date,
+    public accaptanceToken?: string,
+    public personalAuthToken?: string,
   ) {
     this.validate();
   }

@@ -1,15 +1,36 @@
-import { IsString, IsNotEmpty, IsNumber } from 'class-validator';
+import { IsString, IsNotEmpty, IsNumber, IsEmail } from 'class-validator';
 
 export class CreateTransactionDto {
   @IsString()
   @IsNotEmpty()
   productId!: string;
 
+  @IsNumber()
+  quantity!: number;
+
+  @IsEmail()
+  email!: string;
+
   @IsString()
   @IsNotEmpty()
-  customerId!: string;
+  fullName!: string;
 
   @IsNumber()
+  phone!: number;
+
+  @IsString()
   @IsNotEmpty()
-  quantity!: string;
+  cardToken!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  acceptanceToken!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  acceptanceAuthToken!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  idempotencyKey!: string;
 }

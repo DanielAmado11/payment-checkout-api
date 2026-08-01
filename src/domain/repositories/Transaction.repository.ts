@@ -6,4 +6,5 @@ export interface TransactionRepository {
   findById(id: string): Promise<Transaction | null>;
   findByReference(reference: string): Promise<Transaction | null>;
   findAll(): Promise<Transaction[]>;
+  findByIdempotencyKey(key: string): Promise<Transaction | null>;
 }

@@ -6,7 +6,8 @@ import {
   PaymentResponse,
 } from 'src/domain/ports/repositories/payment-gateway.repostory';
 import { WompiClient } from './wompi.client';
-import type { SignatureGenerator } from 'src/domain/services/signature-generator';
+import { CryptoSignatureGenerator } from 'src/infrastructure/services/crypto-signature-generator';
+import { TransactionStatus } from 'src/domain/enums/transaction.enum';
 
 @Injectable()
 export class WompiPaymentAdapter implements PaymentGateway {
@@ -14,35 +15,22 @@ export class WompiPaymentAdapter implements PaymentGateway {
 
   constructor(
     private readonly wompiClient: WompiClient,
-    private readonly signatureGenerator: SignatureGenerator,
+    private readonly signatureGenerator: CryptoSignatureGenerator,
   ) {}
 
   async processPayment(request: PaymentRequest): Promise<PaymentResponse> {
     try {
-      // 1. Obtener tokens de aceptación[reference:22]
-      const merchantData = await this.wompiClient.getAcceptanceTokens();
-
-      // Extraer los tokens de aceptación[reference:23]
-      const acceptanceToken =
-        merchantData.data?.presigned_acceptance?.acceptance_token;
-      const personalAuthToken =
-        merchantData.data?.presigned_personal_data_auth?.acceptance_token;
-
-      if (!acceptanceToken || !personalAuthToken) {
-        throw new Error('No se pudieron obtener los tokens de aceptación');
-      }
-
-      // 2. Convertir monto a centavos[reference:24]
+      // Convertir monto a centavos[reference:24]
       const amountInCents = Math.round(Number(request.amount) * 100);
 
-      // 3. Generar firma de integridad[reference:25][reference:26]
+      // Generar firma de integridad
       const signature = this.signatureGenerator.generate(
         amountInCents,
         request.currency,
         request.reference,
       );
 
-      // 4. Construir el body según documentación[reference:27]
+      // Construir el body
       const body = {
         amount_in_cents: amountInCents,
         currency: request.currency, // Debe ser 'COP'
@@ -54,48 +42,44 @@ export class WompiPaymentAdapter implements PaymentGateway {
           installments: 1,
         },
         signature: signature,
-        acceptance_token: acceptanceToken,
-        accept_personal_auth: personalAuthToken, // 🔑 NUEVO: segundo token obligatorio[reference:28]
-        // Opcional: ip, customer_data, redirect_url[reference:29]
+        acceptance_token: request.acceptanceToken,
+        accept_personal_auth: request.acceptanceAuthToken,
       };
 
-      this.logger.debug(`Creando transacción Wompi: ${JSON.stringify(body)}`);
-
-      // 5. Crear la transacción[reference:30]
+      // Crear la transacción
       const response = await this.wompiClient.createTransaction(body);
 
-      // 6. Mapear respuesta[reference:31]
-      const transactionData = response.data;
+      // Mapear respuesta
+      const transactionData = response.data.data;
       const wompiStatus = transactionData?.status || 'PENDING';
 
-      // Mapeo de estados de Wompi[reference:32]
-      let status: PaymentResponse['status'];
+      // Mapeo de estados de Wompi
+      let status: TransactionStatus;
       switch (wompiStatus) {
         case 'APPROVED':
-          status = 'APPROVED';
+          status = TransactionStatus.APPROVED;
           break;
         case 'DECLINED':
-          status = 'DECLINED';
+          status = TransactionStatus.FAILED;
           break;
         case 'PENDING':
-          status = 'PENDING';
+          status = TransactionStatus.PENDING;
           break;
         default:
-          status = 'PENDING';
+          status = TransactionStatus.PENDING;
       }
 
       return {
+        id: transactionData.id,
         status,
-        transactionId: transactionData?.id,
         message: transactionData?.status_message,
-        // Guardar datos adicionales para polling
         rawResponse: transactionData,
       };
     } catch (error) {
-      if (error instanceof Error) {
+      if (error) {
         this.logger.error(
           `Error procesando pago con Wompi: ${error.message}`,
-          error.stack,
+          error.response.data,
         );
       }
       throw new BadRequestException('Error processing wompi payment');
@@ -109,12 +93,11 @@ export class WompiPaymentAdapter implements PaymentGateway {
     try {
       const response =
         await this.wompiClient.getTransaction(wompiTransactionId);
-      const data = response.data;
-
+      const data = response.data.data;
       const status = this.mapStatus(data.status);
       return {
         status,
-        transactionId: data.id,
+        id: data.id,
         message: data.status_message,
         rawResponse: data,
       };
@@ -128,16 +111,38 @@ export class WompiPaymentAdapter implements PaymentGateway {
     }
   }
 
+  async getAcceptanceTokens(): Promise<any> {
+    try {
+      const response = await this.wompiClient.getAcceptanceTokens();
+      const data = response.data;
+
+      return {
+        acceptanceToken: data.presigned_acceptance.acceptance_token,
+        personalAuthToken: data.presigned_personal_data_auth.acceptance_token,
+        termsUrl: data.presigned_acceptance.permalink,
+        privacyUrl: data.presigned_personal_data_auth.permalink,
+      };
+    } catch (error) {
+      if (error instanceof Error) {
+        this.logger.error(
+          `Error obteniendo tokens de aceptación: ${error.message}`,
+          error.stack,
+        );
+      }
+      throw new BadRequestException('Error al obtener tokens de aceptación');
+    }
+  }
+
   private mapStatus(wompiStatus: string): PaymentResponse['status'] {
     switch (wompiStatus) {
       case 'APPROVED':
-        return 'APPROVED';
+        return TransactionStatus.APPROVED;
       case 'DECLINED':
-        return 'DECLINED';
+        return TransactionStatus.FAILED;
       case 'PENDING':
-        return 'PENDING';
+        return TransactionStatus.PENDING;
       default:
-        return 'PENDING';
+        return TransactionStatus.PENDING;
     }
   }
 }

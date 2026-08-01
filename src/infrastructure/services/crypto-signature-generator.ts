@@ -9,7 +9,7 @@ export class CryptoSignatureGenerator implements SignatureGenerator {
 
   generate(amountInCents: number, currency: string, reference: string): string {
     const integrityKey = this.config.getOrThrow<string>('WOMPI_INTEGRITY_KEY');
-    const payload = `${amountInCents}${currency}${reference}${integrityKey}`;
+    const payload = `${reference}${amountInCents}${currency}${integrityKey}`;
     return crypto.createHash('sha256').update(payload).digest('hex');
   }
 }

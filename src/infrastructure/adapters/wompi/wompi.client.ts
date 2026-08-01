@@ -3,8 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
-import { AcceptanceTokenResponse } from '../../../../dist/src/infrastructure/adapters/wompi/wompi.types';
-import { TransactionResponse } from './wompi.types';
+import { AcceptanceTokenResponse, TransactionResponse } from './wompi.types';
 
 @Injectable()
 export class WompiClient {
@@ -31,10 +30,12 @@ export class WompiClient {
 
   // Obtener tokens de aceptación (usando llave pública)
   async getAcceptanceTokens(): Promise<AcceptanceTokenResponse> {
-    const response = await firstValueFrom(
-      this.http.get(`${this.baseUrl}/merchants/${this.publicKey}`),
+    const { data } = await firstValueFrom(
+      this.http.get<AcceptanceTokenResponse>(
+        `${this.baseUrl}/merchants/${this.publicKey}`,
+      ),
     );
-    return response;
+    return data;
   }
 
   // Tokenizar tarjeta (usando llave pública)
@@ -66,7 +67,7 @@ export class WompiClient {
   }
 
   // Crear transacción (usando llave privada)
-  async createTransaction(body: any): Promise<TransactionResponse> {
+  async createTransaction(body: any): Promise<{ data: TransactionResponse }> {
     const response = await firstValueFrom(
       this.http.post(`${this.baseUrl}/transactions`, body, {
         headers: {
@@ -78,7 +79,7 @@ export class WompiClient {
   }
 
   // Consultar transacción (usando llave privada)
-  async getTransaction(id: string): Promise<TransactionResponse> {
+  async getTransaction(id: string): Promise<{ data: TransactionResponse }> {
     const response = await firstValueFrom(
       this.http.get(`${this.baseUrl}/transactions/${id}`, {
         headers: {

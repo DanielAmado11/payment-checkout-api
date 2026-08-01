@@ -23,6 +23,8 @@ export class PrismaTransactionRepository implements TransactionRepository {
         wompiTransactionId: transaction.wompiTransactionId,
         customerId: transaction.customerId,
         productId: transaction.productId,
+        currency: transaction.currency,
+        idempotencyKey: transaction.idempotencyKey,
       },
     });
 
@@ -86,6 +88,22 @@ export class PrismaTransactionRepository implements TransactionRepository {
     return transactions.map((transaction) => this.toDomain(transaction));
   }
 
+  async findByIdempotencyKey(
+    idempotencyKey: string,
+  ): Promise<Transaction | null> {
+    const transaction = await this.prisma.transaction.findUnique({
+      where: {
+        idempotencyKey,
+      },
+    });
+
+    if (!transaction) {
+      return null;
+    }
+
+    return this.toDomain(transaction);
+  }
+
   private toDomain(transaction: PrismaTransaction): Transaction {
     return new Transaction(
       transaction.id,
@@ -100,6 +118,7 @@ export class PrismaTransactionRepository implements TransactionRepository {
       Number(transaction.total),
       transaction.wompiTransactionId,
       transaction.currency,
+      transaction.idempotencyKey,
       transaction.createdAt,
       transaction.updatedAt,
     );
